@@ -1,0 +1,2 @@
+fasm==0.0.2.post66
+loguru==0.7.3
