@@ -9,10 +9,12 @@ FABRIC_FILES_DIR=./fabric_files
 USER_DESIGN_DIR=${FAB_PROJ_ROOT}/user_design
 USER_DESIGN_VERILOG=${USER_DESIGN_DIR}/${DESIGN}.v
 TOP_WRAPPER_VERILOG=${USER_DESIGN_DIR}/${TOP_WRAPPER}.v
-WAVEFORM_TYPE=fst
+#WAVEFORM_TYPE=fst
 
-VVP_ARGS=+output_waveform=${BUILD_DIR}/${DESIGN}.${WAVEFORM_TYPE}
-VVP_ARGS+=+bitstream_hex=${BUILD_DIR}/${DESIGN}.hex
+PLUS_ARGS=
+#PLUS_ARGS+=+output_waveform=${BUILD_DIR}/${DESIGN}.${WAVEFORM_TYPE}
+PLUS_ARGS+=+bitstream_hex=${BUILD_DIR}/${DESIGN}.hex
+
 ifeq ($(WAVEFORM_TYPE),fst)
     VVP_ARGS+=-fst
 endif
@@ -43,8 +45,14 @@ mkdir_build:
 	mkdir -p ${FABRIC_FILES_DIR}
 
 run_simulation:
-	iverilog -s ${TESTBENCH} -o ${BUILD_DIR}/${DESIGN}.vvp ${FABRIC_FILES_DIR}/* ${USER_DESIGN_VERILOG} ${TESTBENCH}.v -g2012
-	vvp ${BUILD_DIR}/${DESIGN}.vvp ${VVP_ARGS}
+	time iverilog -s ${TESTBENCH} -o ${BUILD_DIR}/${DESIGN}.vvp ${FABRIC_FILES_DIR}/* ${USER_DESIGN_VERILOG} ${TESTBENCH}.v -g2012
+	time vvp ${BUILD_DIR}/${DESIGN}.vvp $(PLUS_ARGS) ${VVP_ARGS}
+
+run_verilator:
+	mkdir -p $(BUILD_DIR)
+	time verilator --cc --main --exe --timing -Wno-fatal --top $(TESTBENCH) -Mdir $(BUILD_DIR)/$(DESIGN) --prefix Vsim $(FABRIC_FILES_DIR)/* $(USER_DESIGN_VERILOG) $(TESTBENCH).v --stats -fno-dfg-break-cycles
+	time make -j $(shell nproc) -C $(BUILD_DIR)/$(DESIGN) -f Vsim.mk
+	time $(BUILD_DIR)/$(DESIGN)/Vsim $(PLUS_ARGS)
 
 run_emulation:
 	iverilog -D EMULATION -s ${TESTBENCH} -o ${BUILD_DIR}/${DESIGN}.vvp ${BUILD_DIR}/${DESIGN}.vh ${FABRIC_FILES_DIR}/* ${USER_DESIGN_VERILOG} ${TESTBENCH}.v -g2012
